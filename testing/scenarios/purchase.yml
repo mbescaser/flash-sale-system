@@ -1,0 +1,56 @@
+config:
+  processor: '../processors/helpers.js'
+  http:
+    timeout: 30
+  environments:
+    smoke:
+      target: 'http://localapi.execute-api.localhost.localstack.cloud:4566'
+      phases:
+        - name: Smoke purchase
+          duration: 1
+          arrivalCount: 1
+    light:
+      target: 'http://localapi.execute-api.localhost.localstack.cloud:4566'
+      phases:
+        - name: Light purchases
+          duration: 20
+          arrivalRate: 2
+    load:
+      target: 'http://localapi.execute-api.localhost.localstack.cloud:4566'
+      phases:
+        - name: Warm up
+          duration: 10
+          arrivalRate: 5
+          rampTo: 30
+        - name: Sustained purchases
+          duration: 30
+          arrivalRate: 30
+
+scenarios:
+  - name: Purchase product
+    flow:
+      - get:
+          url: '/local/api/flash-sales'
+          expect:
+            - statusCode: 200
+          capture:
+            - json: '$[0].id'
+              as: flashSaleId
+      - get:
+          url: '/local/api/flash-sales/{{ flashSaleId }}'
+          expect:
+            - statusCode: 200
+          capture:
+            - json: '$.products[0].id'
+              as: productId
+      - function: uniqueUser
+      - post:
+          url: '/local/api/purchase'
+          json:
+            flashSaleId: '{{ flashSaleId }}'
+            productId: '{{ productId }}'
+            userIdentifier: '{{ userIdentifier }}'
+          expect:
+            - statusCode:
+                - 200
+                - 400

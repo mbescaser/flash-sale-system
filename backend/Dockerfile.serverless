@@ -1,0 +1,70 @@
+# syntax=docker/dockerfile:1
+
+ARG NODE_VERSION=24.17.0
+
+
+# ---------------------------------------------------------
+# Build service Lambda
+# ---------------------------------------------------------
+FROM node:${NODE_VERSION}-slim AS service-builder
+
+WORKDIR /build
+
+COPY service/package.json service/package-lock.json ./
+RUN npm ci
+
+COPY service/ ./
+
+RUN npm run build \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends zip \
+    && rm -rf /var/lib/apt/lists/* \
+    && cd dist \
+    && zip -r ../service.zip .
+
+
+# ---------------------------------------------------------
+# Build API orchestrator Lambda
+# ---------------------------------------------------------
+FROM node:${NODE_VERSION}-slim AS orchestrator-builder
+
+WORKDIR /build
+
+COPY api-orchestrator/package.json \
+     api-orchestrator/package-lock.json ./
+
+RUN npm ci
+
+COPY api-orchestrator/ ./
+
+RUN npm run build \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends zip \
+    && rm -rf /var/lib/apt/lists/* \
+    && cd dist \
+    && zip -r ../api-orchestrator.zip .
+
+
+# ---------------------------------------------------------
+# Deployment image
+# ---------------------------------------------------------
+FROM node:${NODE_VERSION}-slim AS deployer
+
+WORKDIR /deployment
+
+COPY deployment/package.json \
+     deployment/package-lock.json ./
+
+RUN npm ci
+
+COPY deployment/scripts/deploy.ts ./scripts/deploy.ts
+
+COPY --from=service-builder \
+     /build/service.zip \
+     artifacts/service.zip
+
+COPY --from=orchestrator-builder \
+     /build/api-orchestrator.zip \
+     artifacts/api-orchestrator.zip
+
+CMD ["npm", "run", "deploy"]

@@ -1,0 +1,22 @@
+{
+  "name": "flash-sale-stress-tests",
+  "private": true,
+  "scripts": {
+    "smoke:read": "artillery run -e smoke scenarios/read.yml",
+    "smoke:purchase": "artillery run -e smoke scenarios/purchase.yml",
+    "light:read": "artillery run -e light scenarios/read.yml",
+    "light:purchase": "artillery run -e light scenarios/purchase.yml",
+    "load:read": "artillery run -e load scenarios/read.yml",
+    "load:purchase": "artillery run -e load scenarios/purchase.yml",
+    "load:purchase:report": "mkdir -p reports && artillery run -e load scenarios/purchase.yml -o reports/purchase.json && artillery report reports/purchase.json",
+    "stress:read": "npm run load:read",
+    "stress:purchase": "npm run load:purchase",
+    "stress:purchase:report": "npm run load:purchase:report"
+  },
+  "devDependencies": {
+    "artillery": "^2.0.24"
+  },
+  "engines": {
+    "node": ">=24.17.0"
+  }
+}
